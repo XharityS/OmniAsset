@@ -250,6 +250,8 @@ fun AppNavigation() {
                     wide = wide,
                     onSearchChanged = equipmentViewModel::onSearchChanged,
                     onRefresh = equipmentViewModel::load,
+                    onRetryFilters = equipmentViewModel::loadFilters,
+                    onClearFilters = equipmentViewModel::clearFilters,
                     onLoadMore = equipmentViewModel::loadMore,
                     onStatus = equipmentViewModel::selectStatus,
                     onCategory = equipmentViewModel::selectCategory,
