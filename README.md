@@ -41,6 +41,21 @@ Start the server:
 
 The health check is available at `GET /health`.
 
+### Local Desktop testing
+
+Use a separate PostgreSQL database with synthetic data. Set the database and JWT
+variables above to local test values, then start the server and Desktop client
+in separate terminals:
+
+```bash
+OMNI_LOCAL_API_PORT=18143 ./gradlew :server:run
+OMNI_LOCAL_API_PORT=18143 ./gradlew :app:desktopApp:run
+```
+
+With this variable set, the server listens only on loopback and Desktop connects
+only to that loopback port. An invalid port fails at startup. The variable does
+not configure the Android client.
+
 ### Initial administrator
 
 After the migration, create the first administrator in DBeaver. The password is hashed by PostgreSQL `pgcrypto`:

@@ -48,7 +48,10 @@ kotlin {
             implementation("io.ktor:ktor-serialization-kotlinx-json:3.6.0")
             implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.9.0")
         }
-        commonTest.dependencies { implementation(libs.kotlin.test) }
+        commonTest.dependencies {
+            implementation(libs.kotlin.test)
+            implementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:${libs.versions.kotlinx.coroutines.get()}")
+        }
         getByName("androidDeviceTest").dependencies {
             implementation(libs.androidx.testRunner)
         }

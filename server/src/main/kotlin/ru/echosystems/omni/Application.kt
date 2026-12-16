@@ -39,7 +39,15 @@ import ru.echosystems.omni.database.MoveResult
 import ru.echosystems.omni.database.ReferenceRepository
 
 fun main() {
-    embeddedServer(Netty, port = 8080, host = "0.0.0.0", module = Application::module)
+    val localPort = System.getenv("OMNI_LOCAL_API_PORT")?.let {
+        val port = it.toIntOrNull()
+        require(port != null && port in 1..65535) { "Invalid OMNI_LOCAL_API_PORT" }
+        port
+    }
+    embeddedServer(
+        Netty, port = localPort ?: 8080, host = if (localPort == null) "0.0.0.0" else "127.0.0.1",
+        module = Application::module
+    )
         .start(wait = true)
 }
 

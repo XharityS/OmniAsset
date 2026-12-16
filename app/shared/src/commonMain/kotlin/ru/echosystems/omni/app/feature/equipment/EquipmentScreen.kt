@@ -1,8 +1,14 @@
 package ru.echosystems.omni.app.feature.equipment
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -10,32 +16,50 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.composables.icons.lucide.Check
+import com.composables.icons.lucide.ChevronDown
+import com.composables.icons.lucide.ChevronRight
 import com.composables.icons.lucide.Lucide
 import com.composables.icons.lucide.Plus
 import com.composables.icons.lucide.RefreshCw
 import com.composables.icons.lucide.Search
 import com.composables.icons.lucide.X
-import ru.echosystems.omni.app.ui.OmniFilter
 import ru.echosystems.omni.app.ui.OmniStatusChip
 
 @Composable
@@ -44,57 +68,92 @@ fun EquipmentScreen(
     wide: Boolean,
     onSearchChanged: (String) -> Unit,
     onRefresh: () -> Unit,
+    onRetryFilters: () -> Unit,
+    onClearFilters: () -> Unit,
     onLoadMore: () -> Unit,
     onStatus: (Long?) -> Unit,
     onCategory: (Long?) -> Unit,
     onLocation: (Long?) -> Unit,
     onAdd: (() -> Unit)? = null,
     onItemClick: (Long) -> Unit
-) {
+) = EquipmentSearchTheme {
     LaunchedEffect(Unit) { onRefresh() }
-    Column(Modifier.fillMaxSize()) {
+    val hasFilters = state.search.isNotEmpty() || state.categoryId != null ||
+        state.locationId != null || state.statusIndex != null
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
         EquipmentTopBar(state.isLoading, onRefresh)
-        LazyColumn(
-            modifier = Modifier.fillMaxSize().padding(horizontal = if (wide) 24.dp else 16.dp),
-            verticalArrangement = Arrangement.spacedBy(if (wide) 0.dp else 8.dp)
-        ) {
-            item {
-                Column(Modifier.padding(top = 20.dp, bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Техника", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold)
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        EquipmentSearch(state.search, onSearchChanged, Modifier.weight(1f))
-                        if (wide && onAdd != null) AddEquipmentButton(onAdd)
-                    }
-                    if (!wide && onAdd != null) AddEquipmentButton(onAdd)
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        OmniFilter("Категория", state.categoryId, state.categories.map { it.id to it.name }, onCategory, Modifier.weight(1f))
-                        OmniFilter("Место", state.locationId, state.locations.map { it.id to it.name }, onLocation, Modifier.weight(1f))
-                        OmniFilter("Статус", state.statusIndex, equipmentStatuses.mapIndexed { index, status -> index.toLong() to status.second }, onStatus, Modifier.weight(1f))
-                    }
-                    state.filterError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                    state.errorMessage?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-                }
-            }
-            when {
-                state.isLoading -> item {
-                    Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator()
-                    }
-                }
-                state.items.isEmpty() && state.errorMessage == null -> item {
-                    Text("Оборудование не найдено", Modifier.padding(12.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-                else -> {
-                    if (wide && state.items.isNotEmpty()) item { EquipmentTableHeader() }
-                    items(state.items, key = { it.id }) { equipment ->
-                        if (wide) EquipmentTableRow(equipment) { onItemClick(equipment.id) }
-                        else EquipmentListCard(equipment) { onItemClick(equipment.id) }
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val table = wide && maxWidth >= 740.dp
+            val inlineControls = maxWidth >= 640.dp
+            LazyColumn(
+                modifier = Modifier.fillMaxSize().padding(horizontal = EquipmentSearchStyle.inset),
+                verticalArrangement = Arrangement.spacedBy(if (table) 0.dp else EquipmentSearchStyle.spacing)
+            ) {
+                item {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = EquipmentSearchStyle.spacing),
+                        shape = MaterialTheme.shapes.large,
+                        color = MaterialTheme.colorScheme.surface
+                    ) {
+                        Column(
+                            Modifier.padding(EquipmentSearchStyle.inset),
+                            verticalArrangement = Arrangement.spacedBy(EquipmentSearchStyle.spacing)
+                        ) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(EquipmentSearchStyle.spacing)
+                            ) {
+                                EquipmentSearch(state.search, onSearchChanged, Modifier.weight(1f))
+                                if (inlineControls && onAdd != null) AddEquipmentButton(onAdd)
+                            }
+                            if (!inlineControls && onAdd != null) AddEquipmentButton(onAdd)
+                            EquipmentFilters(state, inlineControls, onCategory, onLocation, onStatus)
+                            if (hasFilters) TextButton(onClick = onClearFilters) { Text("Сбросить поиск и фильтры") }
+                            state.filterError?.let {
+                                EquipmentFeedback(it, error = true, onAction = onRetryFilters, action = "Повторить загрузку фильтров")
+                            }
+                        }
                     }
                 }
-            }
-            if (state.hasMore && !state.isLoading) item {
-                FilledTonalButton(onClick = onLoadMore, enabled = !state.isLoadingMore, modifier = Modifier.padding(vertical = 12.dp)) {
-                    Text(if (state.isLoadingMore) "Загрузка…" else "Загрузить ещё")
+                when {
+                    state.isLoading -> item {
+                        Column(
+                            Modifier.fillMaxWidth().padding(EquipmentSearchStyle.inset)
+                                .semantics { liveRegion = LiveRegionMode.Polite },
+                            verticalArrangement = Arrangement.spacedBy(EquipmentSearchStyle.spacing)
+                        ) {
+                            Text("Загрузка техники…")
+                            LinearProgressIndicator(Modifier.fillMaxWidth())
+                        }
+                    }
+                    state.errorMessage != null -> item {
+                        EquipmentFeedback(state.errorMessage, error = true, onAction = onRefresh, action = "Повторить поиск")
+                    }
+                    state.items.isEmpty() -> item {
+                        EquipmentFeedback(
+                            if (hasFilters) "По этим условиям ничего не найдено" else "В списке пока нет техники",
+                            onAction = if (hasFilters) onClearFilters else null,
+                            action = "Сбросить условия"
+                        )
+                    }
+                    else -> {
+                        if (table) item { EquipmentTableHeader() }
+                        items(state.items, key = { it.id }) { equipment ->
+                            if (table) EquipmentTableRow(equipment) { onItemClick(equipment.id) }
+                            else EquipmentListCard(equipment) { onItemClick(equipment.id) }
+                        }
+                        if (state.hasMore) item {
+                            val error = state.loadMoreError
+                            if (error != null) {
+                                EquipmentFeedback(error, error = true, onAction = onLoadMore, action = "Повторить загрузку страницы")
+                            } else {
+                                FilledTonalButton(
+                                    onClick = onLoadMore, enabled = !state.isLoadingMore,
+                                    modifier = Modifier.padding(vertical = EquipmentSearchStyle.spacing)
+                                ) { Text(if (state.isLoadingMore) "Загрузка следующей страницы…" else "Загрузить ещё") }
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -102,10 +161,115 @@ fun EquipmentScreen(
 }
 
 @Composable
+private fun EquipmentFilters(
+    state: EquipmentUiState,
+    inline: Boolean,
+    onCategory: (Long?) -> Unit,
+    onLocation: (Long?) -> Unit,
+    onStatus: (Long?) -> Unit
+) {
+    val controls: @Composable (Modifier) -> Unit = { modifier ->
+        EquipmentFilter("Категория", state.categoryId, state.categories.map { it.id to it.name }, onCategory, modifier)
+        EquipmentFilter("Место", state.locationId, state.locations.map { it.id to it.name }, onLocation, modifier)
+        EquipmentFilter("Статус", state.statusIndex, equipmentStatuses.mapIndexed { i, status -> i.toLong() to status.second }, onStatus, modifier)
+    }
+    if (inline) Row(horizontalArrangement = Arrangement.spacedBy(EquipmentSearchStyle.spacing)) {
+        controls(Modifier.weight(1f))
+    } else Column(verticalArrangement = Arrangement.spacedBy(EquipmentSearchStyle.spacing)) {
+        controls(Modifier.fillMaxWidth())
+    }
+}
+
+@Composable
+private fun EquipmentFilter(
+    label: String,
+    selected: Long?,
+    options: List<Pair<Long, String>>,
+    onSelect: (Long?) -> Unit,
+    modifier: Modifier
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val value = options.firstOrNull { it.first == selected }?.second
+    val colors = MaterialTheme.colorScheme
+    val enabled = options.isNotEmpty()
+    val active = selected != null || expanded
+    Box(modifier) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = EquipmentSearchStyle.target)
+                .equipmentFocus().clip(EquipmentSearchStyle.control)
+                .background(if (active) colors.primaryContainer else colors.surfaceVariant)
+                .semantics { this.selected = selected != null }
+                .clickable(enabled = enabled, role = Role.Button, onClick = { expanded = true })
+                .padding(horizontal = 12.dp, vertical = 7.dp),
+            horizontalArrangement = Arrangement.spacedBy(EquipmentSearchStyle.spacing),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(label, style = MaterialTheme.typography.labelMedium, color = colors.onSurfaceVariant)
+                Text(
+                    value ?: if (enabled) "Все" else "Нет вариантов",
+                    color = when {
+                        !enabled -> colors.onSurfaceVariant
+                        active -> colors.onPrimaryContainer
+                        else -> colors.onSurface
+                    },
+                    fontWeight = if (selected == null) FontWeight.Normal else FontWeight.SemiBold
+                )
+            }
+            if (enabled) Icon(
+                Lucide.ChevronDown, null, Modifier.size(16.dp),
+                tint = if (active) colors.onPrimaryContainer else colors.onSurfaceVariant
+            )
+        }
+        DropdownMenu(
+            expanded = expanded, onDismissRequest = { expanded = false },
+            shape = EquipmentSearchStyle.control, containerColor = colors.surfaceContainerHigh
+        ) {
+            (listOf(null to "Все") + options).forEach { (id, name) ->
+                DropdownMenuItem(
+                    text = { Text(name) },
+                    modifier = Modifier.semantics { this.selected = id == selected },
+                    trailingIcon = if (id == selected) ({ Icon(Lucide.Check, null, Modifier.size(16.dp)) }) else null,
+                    onClick = { expanded = false; onSelect(id) }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun EquipmentFeedback(message: String, error: Boolean = false, onAction: (() -> Unit)?, action: String) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(vertical = EquipmentSearchStyle.spacing),
+        shape = MaterialTheme.shapes.medium,
+        color = if (error) MaterialTheme.colorScheme.errorContainer else MaterialTheme.colorScheme.surfaceContainer,
+        contentColor = if (error) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.onSurface
+    ) {
+        Column(Modifier.padding(EquipmentSearchStyle.inset)) {
+            Text(message, Modifier.semantics { liveRegion = LiveRegionMode.Polite })
+            if (onAction != null) TextButton(
+                onClick = onAction,
+                colors = ButtonDefaults.textButtonColors(
+                    contentColor = if (error) MaterialTheme.colorScheme.onErrorContainer else MaterialTheme.colorScheme.primary
+                )
+            ) { Text(action) }
+        }
+    }
+}
+
+@Composable
+private fun Modifier.equipmentFocus(): Modifier {
+    var focused by remember { mutableStateOf(false) }
+    val shape = MaterialTheme.shapes.medium
+    return onFocusChanged { focused = it.isFocused }
+        .then(if (focused) Modifier.border(2.dp, MaterialTheme.colorScheme.primary, shape) else Modifier)
+}
+
+@Composable
 private fun EquipmentTopBar(loading: Boolean, onRefresh: () -> Unit) {
-    Surface(color = MaterialTheme.colorScheme.surfaceVariant) {
+    Surface(color = MaterialTheme.colorScheme.background) {
         Row(Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Техника", Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.titleLarge)
+            Text("Техника", Modifier.weight(1f).padding(start = 8.dp), style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
             IconButton(onClick = onRefresh, enabled = !loading) { Icon(Lucide.RefreshCw, "Обновить") }
         }
     }
@@ -113,21 +277,45 @@ private fun EquipmentTopBar(loading: Boolean, onRefresh: () -> Unit) {
 
 @Composable
 private fun EquipmentSearch(search: String, onChange: (String) -> Unit, modifier: Modifier) {
-    OutlinedTextField(
-        value = search, onValueChange = onChange, modifier = modifier, singleLine = true,
-        shape = MaterialTheme.shapes.medium,
-        leadingIcon = { Icon(Lucide.Search, contentDescription = null) },
-        trailingIcon = {
-            if (search.isNotEmpty()) IconButton(onClick = { onChange("") }) { Icon(Lucide.X, "Очистить") }
-        },
-        placeholder = { Text("Инвентарный номер, модель или бренд", maxLines = 1, overflow = TextOverflow.Ellipsis) }
+    val colors = MaterialTheme.colorScheme
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    BasicTextField(
+        value = search, onValueChange = onChange, singleLine = true,
+        modifier = modifier.semantics { contentDescription = "Поиск техники" },
+        interactionSource = interaction,
+        cursorBrush = SolidColor(colors.primary),
+        textStyle = MaterialTheme.typography.bodyLarge.copy(color = colors.onSurface),
+        decorationBox = { input ->
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = EquipmentSearchStyle.target)
+                    .clip(EquipmentSearchStyle.control).background(colors.surfaceVariant)
+                    .border(if (focused) 2.dp else 1.dp, if (focused) colors.primary else colors.outlineVariant, EquipmentSearchStyle.control)
+                    .padding(start = 12.dp, end = if (search.isEmpty()) 12.dp else 0.dp),
+                horizontalArrangement = Arrangement.spacedBy(EquipmentSearchStyle.spacing),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Lucide.Search, null, Modifier.size(18.dp), tint = colors.onSurfaceVariant)
+                Box(Modifier.weight(1f)) {
+                    if (search.isEmpty()) Text(
+                        "Инвентарный номер, модель или бренд",
+                        color = colors.onSurfaceVariant,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis
+                    )
+                    input()
+                }
+                if (search.isNotEmpty()) IconButton(
+                    onClick = { onChange("") }, modifier = Modifier.size(EquipmentSearchStyle.target)
+                ) { Icon(Lucide.X, "Очистить поиск", Modifier.size(18.dp)) }
+            }
+        }
     )
 }
 
 @Composable
 private fun AddEquipmentButton(onAdd: () -> Unit) {
-    Button(onClick = onAdd) {
-        Icon(Lucide.Plus, contentDescription = null)
+    Button(onClick = onAdd, shape = EquipmentSearchStyle.pill, modifier = Modifier.heightIn(min = EquipmentSearchStyle.target)) {
+        Icon(Lucide.Plus, contentDescription = null, modifier = Modifier.size(18.dp))
         Text("Добавить технику", Modifier.padding(start = 6.dp))
     }
 }
@@ -148,7 +336,7 @@ private fun EquipmentTableHeader() {
 @Composable
 private fun EquipmentTableRow(item: EquipmentRow, onOpen: () -> Unit) {
     Surface(color = MaterialTheme.colorScheme.surface) {
-        Column(Modifier.fillMaxWidth().clickable(onClick = onOpen)) {
+        Column(Modifier.fillMaxWidth().equipmentFocus().clip(MaterialTheme.shapes.medium).clickable(role = Role.Button, onClickLabel = "Открыть карточку", onClick = onOpen)) {
             Row(
                 Modifier.fillMaxWidth().heightIn(min = 62.dp).padding(horizontal = 14.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically
@@ -177,11 +365,25 @@ private fun RowScope.TableText(value: String, width: Float, heading: Boolean = f
 
 @Composable
 private fun EquipmentListCard(item: EquipmentRow, onOpen: () -> Unit) {
-    Card(onClick = onOpen, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("${item.manufacturerName} ${item.modelName}", style = MaterialTheme.typography.titleMedium)
-            Text(listOfNotNull(item.inventoryNumber, item.locationName).joinToString(" · "), style = MaterialTheme.typography.bodyMedium)
-            OmniStatusChip(item.statusCode, item.statusName)
+    Surface(
+        modifier = Modifier.fillMaxWidth().equipmentFocus().clip(EquipmentSearchStyle.control)
+            .clickable(role = Role.Button, onClickLabel = "Открыть карточку", onClick = onOpen),
+        color = MaterialTheme.colorScheme.surface
+    ) {
+        Row(
+            Modifier.padding(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(EquipmentSearchStyle.spacing),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("${item.manufacturerName} ${item.modelName}", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(
+                    listOfNotNull(item.inventoryNumber, item.locationName).joinToString(" · "),
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OmniStatusChip(item.statusCode, item.statusName)
+            }
+            Icon(Lucide.ChevronRight, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }
