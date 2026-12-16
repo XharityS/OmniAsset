@@ -2,7 +2,6 @@ package ru.echosystems.omni.app.feature.directory
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -12,11 +11,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -25,6 +22,9 @@ import ru.echosystems.omni.app.feature.equipment.EquipmentChoice
 import ru.echosystems.omni.app.feature.equipment.EquipmentField
 import ru.echosystems.omni.app.feature.equipment.ReferenceItem
 import ru.echosystems.omni.app.ui.OmniBackground
+import ru.echosystems.omni.app.ui.OmniCard
+import ru.echosystems.omni.app.ui.OmniPageHeader
+import ru.echosystems.omni.app.ui.OmniRecordCard
 import ru.echosystems.omni.app.ui.RequiredFieldsNote
 
 @Composable
@@ -41,23 +41,19 @@ internal fun DirectoryScreen(
     OmniBackground {
         Column(Modifier.fillMaxSize().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Column(
-                Modifier.widthIn(max = 680.dp).fillMaxWidth().weight(1f),
+                Modifier.widthIn(max = 880.dp).fillMaxWidth().weight(1f),
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = onBack, enabled = !state.saving) { Text("Назад") }
-                    Text(type?.title ?: "Справочники", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
+                OmniPageHeader(type?.title ?: "Справочники", onBack, !state.saving) {
                     if (type != null && draft == null && !state.loading && state.error == null) {
-                        TextButton(onClick = { onSelect(DirectoryEntry()) }) { Text("Добавить") }
+                        Button(onClick = { onSelect(DirectoryEntry()) }) { Text("Добавить") }
                     }
                 }
                 state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 when {
                     type == null -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(DirectoryType.entries) { directory ->
-                            Card(onClick = { onOpen(directory) }, modifier = Modifier.fillMaxWidth()) {
-                                Text(directory.title, Modifier.padding(16.dp))
-                            }
+                            OmniRecordCard(directory.title, onClick = { onOpen(directory) })
                         }
                     }
                     state.loading -> CircularProgressIndicator()
@@ -65,27 +61,24 @@ internal fun DirectoryScreen(
                         Modifier.weight(1f).verticalScroll(rememberScrollState()),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        DirectoryFields(type, state, draft, onChange)
-                        Button(onClick = onSave, enabled = !state.saving) {
-                            Text(if (state.saving) "Сохранение…" else "Сохранить")
+                        OmniCard(Modifier.fillMaxWidth()) {
+                            DirectoryFields(type, state, draft, onChange)
+                            Button(onClick = onSave, enabled = !state.saving) {
+                                Text(if (state.saving) "Сохранение…" else "Сохранить")
+                            }
                         }
                     }
                     state.error != null -> Button(onClick = { onOpen(type) }) { Text("Повторить") }
                     state.entries.isEmpty() -> Text("Записей пока нет")
                     else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(state.entries, key = { requireNotNull(it.id) }) { entry ->
-                            Card(onClick = { onSelect(entry) }, modifier = Modifier.fillMaxWidth()) {
-                                Column(Modifier.padding(16.dp)) {
-                                    Text(entry.name, style = MaterialTheme.typography.titleMedium)
-                                    val subtitle = when (type) {
-                                        DirectoryType.MODELS -> state.manufacturers.find { it.id == entry.manufacturerId }?.name
-                                        DirectoryType.LOCATIONS -> listOfNotNull(entry.building, entry.roomNumber).joinToString(" · ")
-                                        DirectoryType.EMPLOYEES -> if (!entry.isActive) "Неактивен" else entry.position
-                                        else -> entry.description
-                                    }
-                                    subtitle?.takeIf { it.isNotBlank() }?.let { Text(it) }
-                                }
+                            val subtitle = when (type) {
+                                DirectoryType.MODELS -> state.manufacturers.find { it.id == entry.manufacturerId }?.name
+                                DirectoryType.LOCATIONS -> listOfNotNull(entry.building, entry.roomNumber).joinToString(" · ")
+                                DirectoryType.EMPLOYEES -> if (!entry.isActive) "Неактивен" else entry.position
+                                else -> entry.description
                             }
+                            OmniRecordCard(entry.name, onClick = { onSelect(entry) }, subtitle = subtitle)
                         }
                     }
                 }

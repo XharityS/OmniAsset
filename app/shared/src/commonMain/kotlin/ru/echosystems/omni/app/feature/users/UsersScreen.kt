@@ -12,20 +12,21 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import ru.echosystems.omni.app.ui.OmniInput
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import ru.echosystems.omni.app.feature.equipment.EquipmentField
 import ru.echosystems.omni.app.ui.OmniFilter
+import ru.echosystems.omni.app.ui.OmniCard
+import ru.echosystems.omni.app.ui.OmniPageHeader
+import ru.echosystems.omni.app.ui.OmniRecordCard
 import ru.echosystems.omni.app.ui.RequiredFieldsNote
 
 @Composable
@@ -40,36 +41,33 @@ internal fun UsersScreen(
 ) {
     val draft = state.draft
     Column(Modifier.fillMaxSize().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Column(Modifier.widthIn(max = 760.dp).fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = onBack, enabled = !state.saving) {
-                    Text("Назад")
-                }
-                Text("Пользователи", Modifier.weight(1f), style = MaterialTheme.typography.headlineSmall)
+        Column(Modifier.widthIn(max = 880.dp).fillMaxWidth().weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            OmniPageHeader("Пользователи", onBack, !state.saving) {
                 if (!state.loading && draft == null && state.error == null) {
-                    TextButton(onClick = { onEdit(null) }) { Text("Добавить") }
+                    Button(onClick = { onEdit(null) }) { Text("Добавить") }
                 }
             }
             state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             when {
                 state.loading -> CircularProgressIndicator()
                 draft != null -> Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    RequiredFieldsNote()
-                    UserFields(draft, state.saving, state.validationAttempted, currentUserId, onChange)
-                    Button(onClick = onSave, enabled = !state.saving) {
-                        Text(if (state.saving) "Сохранение…" else "Сохранить")
+                    OmniCard(Modifier.fillMaxWidth()) {
+                        RequiredFieldsNote()
+                        UserFields(draft, state.saving, state.validationAttempted, currentUserId, onChange)
+                        Button(onClick = onSave, enabled = !state.saving) {
+                            Text(if (state.saving) "Сохранение…" else "Сохранить")
+                        }
                     }
                 }
                 state.error != null -> Button(onClick = onRetry) { Text("Повторить") }
                 state.users.isEmpty() -> Text("Пользователей пока нет")
                 else -> LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(state.users, key = { it.id }) { user ->
-                        Card(onClick = { onEdit(user) }, modifier = Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(16.dp)) {
-                                Text(user.fullName, style = MaterialTheme.typography.titleMedium)
-                                Text("${user.username} · ${UserRole.label(user.role)}")
-                                if (!user.isActive) Text("Заблокирован", color = MaterialTheme.colorScheme.error)
-                            }
+                        OmniRecordCard(
+                            user.fullName, onClick = { onEdit(user) },
+                            subtitle = "${user.username} · ${UserRole.label(user.role)}"
+                        ) {
+                            if (!user.isActive) Text("Заблокирован", color = MaterialTheme.colorScheme.error)
                         }
                     }
                 }
@@ -86,7 +84,7 @@ private fun UserFields(draft: UserDraft, saving: Boolean, showErrors: Boolean, c
         error = "Укажите ФИО".takeIf { showErrors && draft.fullName.isBlank() }) { onChange(draft.copy(fullName = it)) }
     EquipmentField("Электронная почта", draft.email, !saving) { onChange(draft.copy(email = it)) }
     if (draft.id == null) {
-        OutlinedTextField(
+        OmniInput(
             draft.password, { onChange(draft.copy(password = it)) },
             label = { Text("Пароль *") },
             isError = showErrors && (draft.password.length < 8 || draft.password.encodeToByteArray().size > 72),

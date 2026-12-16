@@ -1,6 +1,9 @@
 package ru.echosystems.omni.app.navigation
 
 import androidx.compose.foundation.layout.fillMaxSize
+import ru.echosystems.omni.app.feature.settings.SettingsScreen
+import ru.echosystems.omni.app.theme.Appearance
+import ru.echosystems.omni.app.theme.CatalogView
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -45,7 +48,7 @@ import ru.echosystems.omni.app.feature.users.UsersScreen
 import ru.echosystems.omni.app.feature.users.UsersViewModel
 
 @Composable
-fun AppNavigation() {
+internal fun AppNavigation(appearance: Appearance, onAppearanceChange: (Appearance) -> Unit) {
     var token by remember { mutableStateOf<String?>(null) }
     val apiClient = remember { ApiClient(defaultApiBaseUrl()) { token } }
     val viewModel = remember {
@@ -125,6 +128,12 @@ fun AppNavigation() {
         }
     ) { wide ->
         when {
+            section == WorkspaceSection.SETTINGS -> {
+                SideEffect { navigationBusy = false; guard.dirty = { false } }
+                val back = { navigate(WorkspaceSection.EQUIPMENT) }
+                WorkspaceBackHandler(back)
+                SettingsScreen(appearance, onAppearanceChange, back)
+            }
             section == WorkspaceSection.USERS && canEdit -> {
                 val scope = rememberCoroutineScope()
                 val users = remember(apiClient, scope) { UsersViewModel(UsersRepository(apiClient), scope) }
@@ -248,6 +257,7 @@ fun AppNavigation() {
                 EquipmentScreen(
                     state = equipmentState,
                     wide = wide,
+                    preferTable = appearance.catalogView == CatalogView.TABLE,
                     onSearchChanged = equipmentViewModel::onSearchChanged,
                     onRefresh = equipmentViewModel::load,
                     onRetryFilters = equipmentViewModel::loadFilters,

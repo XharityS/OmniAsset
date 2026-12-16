@@ -18,6 +18,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import ru.echosystems.omni.app.ui.OmniBackground
+import ru.echosystems.omni.app.ui.OmniCard
 
 @Composable
 fun EquipmentMoveScreen(
@@ -44,7 +45,7 @@ fun EquipmentMoveScreen(
                 when {
                     state.loading -> CircularProgressIndicator()
                     draft == null -> Button(onClick = onRetry) { Text("Повторить") }
-                    else -> {
+                    else -> OmniCard(Modifier.fillMaxWidth()) {
                         val enabled = !state.saving
                         EquipmentChoice("Расположение", draft.locationId, state.locations, enabled) {
                             onChange(draft.copy(locationId = it))

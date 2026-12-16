@@ -1,12 +1,16 @@
 package ru.echosystems.omni.app.ui
 
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
@@ -29,7 +33,8 @@ internal fun OmniDateField(
     onChange: (String) -> Unit
 ) {
     var showCalendar by remember { mutableStateOf(false) }
-    OutlinedTextField(
+    val focus = LocalFocusManager.current
+    OmniInput(
         value = value.orEmpty(),
         onValueChange = onChange,
         label = { Text(label) },
@@ -38,7 +43,9 @@ internal fun OmniDateField(
         isError = error != null,
         singleLine = true,
         enabled = enabled,
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().onPlainEnter { focus.moveFocus(FocusDirection.Next) },
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+        keyboardActions = KeyboardActions(onNext = { focus.moveFocus(FocusDirection.Next) }),
         trailingIcon = {
             IconButton(onClick = { showCalendar = true }, enabled = enabled) {
                 Icon(Lucide.Calendar, contentDescription = "Выбрать дату")
