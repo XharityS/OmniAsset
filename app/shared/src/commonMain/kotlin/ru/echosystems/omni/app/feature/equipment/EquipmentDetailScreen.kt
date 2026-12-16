@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -37,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import com.composables.icons.lucide.ArrowLeft
 import com.composables.icons.lucide.Lucide
 import ru.echosystems.omni.app.ui.OmniStatusChip
+import ru.echosystems.omni.app.ui.OmniCard
 
 @Composable
 fun EquipmentDetailScreen(
@@ -78,8 +78,8 @@ fun EquipmentDetailScreen(
                         }
                     }
                     item {
-                        Card(Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(horizontal = 14.dp)) {
+                        OmniCard(Modifier.fillMaxWidth()) {
+                            Column {
                                 Row(
                                     Modifier.fillMaxWidth().padding(vertical = 12.dp),
                                     verticalAlignment = Alignment.CenterVertically
@@ -115,8 +115,8 @@ fun EquipmentDetailScreen(
                         Text("История пока пуста", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     items(state.history) { event ->
-                        Card(Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        OmniCard(Modifier.fillMaxWidth()) {
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                 Text(when (event.type) {
                                     "movement" -> "Перемещение или смена ответственного"
                                     "status_change" -> "Изменение статуса"
@@ -129,8 +129,8 @@ fun EquipmentDetailScreen(
                     }
                     item {
                         Text("Сведения", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleLarge)
-                        Card(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 16.dp)) {
-                            Column(Modifier.padding(horizontal = 14.dp)) {
+                        OmniCard(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 16.dp)) {
+                            Column {
                                 DetailLine("Категория", equipment.categoryName)
                                 DetailLine("Серийный номер", equipment.serialNumber)
                                 DetailLine("Подразделение", equipment.departmentName)

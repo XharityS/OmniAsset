@@ -38,6 +38,8 @@ import com.composables.icons.lucide.MapPin
 import com.composables.icons.lucide.Menu
 import com.composables.icons.lucide.Package
 import com.composables.icons.lucide.User
+import com.composables.icons.lucide.Settings
+import ru.echosystems.omni.app.ui.omniFocus
 
 internal enum class WorkspaceSection(
     val title: String,
@@ -49,7 +51,8 @@ internal enum class WorkspaceSection(
     PLACES("Места", Lucide.MapPin, adminOnly = true),
     DIRECTORY("Справочники", Lucide.Package, adminOnly = true),
     REPORTS("Отчёты", Lucide.ChartNoAxesCombined),
-    USERS("Пользователи", Lucide.User, adminOnly = true)
+    USERS("Пользователи", Lucide.User, adminOnly = true),
+    SETTINGS("Настройки", Lucide.Settings)
 }
 
 @Composable
@@ -88,15 +91,15 @@ private fun WorkspaceSidebar(
     onSelect: (WorkspaceSection) -> Unit,
     onLogout: () -> Unit
 ) {
-    Surface(Modifier.width(204.dp).fillMaxHeight(), color = MaterialTheme.colorScheme.surfaceVariant) {
+    Surface(Modifier.width(204.dp).fillMaxHeight(), color = MaterialTheme.colorScheme.surface) {
         Column(Modifier.padding(12.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text("OmniAsset", Modifier.padding(12.dp), style = MaterialTheme.typography.titleLarge)
             sections.forEach { section ->
                 val active = section == selected
                 Surface(
-                    onClick = { onSelect(section) }, enabled = enabled, modifier = Modifier.fillMaxWidth(),
+                    onClick = { onSelect(section) }, enabled = enabled, modifier = Modifier.fillMaxWidth().omniFocus(),
                     shape = MaterialTheme.shapes.medium,
-                    color = if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                    color = if (active) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
                     contentColor = if (active) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant
                 ) {
                     Row(
@@ -126,7 +129,7 @@ private fun WorkspaceBottomBar(
     val primary = listOf(WorkspaceSection.EQUIPMENT, WorkspaceSection.REPORTS)
     val extra = sections.filterNot { it in primary }
     Box(Modifier.fillMaxWidth()) {
-        NavigationBar(containerColor = MaterialTheme.colorScheme.surfaceVariant) {
+        NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
             primary.forEach { section ->
                 NavigationBarItem(
                     selected = section == selected,

@@ -6,7 +6,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.isSystemInDarkTheme
+import ru.echosystems.omni.app.theme.LocalOmniDark
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.padding
@@ -20,7 +20,7 @@ import androidx.compose.ui.unit.dp
 
 @Composable
 fun OmniStatusChip(code: String, label: String) {
-    val dark = isSystemInDarkTheme()
+    val dark = LocalOmniDark.current
     val color = when (code) {
         "available", "assigned" -> if (dark) Color(0xFF9BDCA7) else Color(0xFF1E662F)
         "repair", "written_off", "lost" -> MaterialTheme.colorScheme.error

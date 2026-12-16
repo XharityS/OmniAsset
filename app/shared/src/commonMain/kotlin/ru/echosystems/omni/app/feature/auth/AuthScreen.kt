@@ -11,17 +11,26 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.text.input.ImeAction
+import ru.echosystems.omni.app.ui.OmniCard
+import ru.echosystems.omni.app.ui.onPlainEnter
+import ru.echosystems.omni.app.ui.OmniInput
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -50,19 +59,17 @@ fun AuthScreen(
 ) {
     var passwordVisible by remember { mutableStateOf(false) }
 
+    val usernameFocus = remember { FocusRequester() }
+    val passwordFocus = remember { FocusRequester() }
+    LaunchedEffect(Unit) { usernameFocus.requestFocus() }
     OmniBackground {
         Column(
-            modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 32.dp),
+            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 32.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(28.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f)),
-                elevation = CardDefaults.cardElevation(defaultElevation = 10.dp)
-            ) {
-                Column(Modifier.padding(28.dp)) {
+            OmniCard(Modifier.widthIn(max = 500.dp).fillMaxWidth()) {
+                Column(Modifier.padding(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
                             modifier = Modifier.size(48.dp).background(MaterialTheme.colorScheme.primary, RoundedCornerShape(16.dp)),
@@ -80,28 +87,33 @@ fun AuthScreen(
                     Text("Введите данные администратора или сотрудника", color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Spacer(Modifier.height(22.dp))
 
-                    OutlinedTextField(
+                    OmniInput(
                         value = state.username,
                         onValueChange = onUsernameChanged,
                         label = { Text("Имя пользователя *") },
                         leadingIcon = { Icon(Lucide.User, null) },
                         singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().focusRequester(usernameFocus)
+                            .onPlainEnter { passwordFocus.requestFocus() },
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Next),
+                        keyboardActions = KeyboardActions(onNext = { passwordFocus.requestFocus() })
                     )
                     Spacer(Modifier.height(12.dp))
-                    OutlinedTextField(
+                    OmniInput(
                         value = state.password,
                         onValueChange = onPasswordChanged,
                         label = { Text("Пароль *") },
                         leadingIcon = { Icon(Lucide.Lock, null) },
                         trailingIcon = {
                             IconButton(onClick = { passwordVisible = !passwordVisible }) {
-                                Icon(if (passwordVisible) Lucide.EyeOff else Lucide.Eye, null)
+                                Icon(if (passwordVisible) Lucide.EyeOff else Lucide.Eye, if (passwordVisible) "Скрыть пароль" else "Показать пароль")
                             }
                         },
                         visualTransformation = if (passwordVisible) VisualTransformation.None else PasswordVisualTransformation(),
                         singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier.fillMaxWidth().focusRequester(passwordFocus).onPlainEnter(onLogin),
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+                        keyboardActions = KeyboardActions(onGo = { onLogin() })
                     )
 
                     state.errorMessage?.let {
@@ -121,8 +133,6 @@ fun AuthScreen(
                     }
                 }
             }
-            Spacer(Modifier.height(18.dp))
-            Text("OmniAsset • inventory management", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

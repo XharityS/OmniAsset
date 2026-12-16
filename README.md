@@ -2,6 +2,27 @@
 
 Kotlin Multiplatform application for computer equipment inventory.
 
+## Desktop
+
+```bash
+./gradlew :app:desktopApp:run
+```
+
+If the content stays at its initial size when the window expands on Linux,
+try running with the window manager hint:
+
+```bash
+_JAVA_AWT_WM_NONREPARENTING=1 ./gradlew --no-daemon :app:desktopApp:run
+```
+
+The Settings screen saves the theme, accent and catalog view on this device.
+The appearance and card layout follow [EchoUI](https://github.com/XharityS/EchoUI)
+and [Resonance](https://github.com/XharityS/Resonance).
+
+In the equipment form, Tab and Shift+Tab move between controls, Enter advances
+from single-line inputs or activates the focused control, and the arrow keys
+choose a menu item. Ctrl+Enter (Command+Enter on macOS) saves from the form.
+
 ## Server
 
 The Ktor server uses PostgreSQL through HikariCP. The server is the only component that connects to the database; desktop and Android clients use the HTTP API.

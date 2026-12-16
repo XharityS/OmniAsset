@@ -2,7 +2,6 @@ package ru.echosystems.omni.app.feature.equipment
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -12,10 +11,30 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
+import androidx.compose.foundation.focusGroup
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.input.ImeAction
+import ru.echosystems.omni.app.ui.OmniCard
+import ru.echosystems.omni.app.ui.OmniPageHeader
+import ru.echosystems.omni.app.ui.omniFocus
+import ru.echosystems.omni.app.ui.onPlainEnter
+import ru.echosystems.omni.app.ui.OmniInput
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -33,28 +52,39 @@ fun EquipmentFormScreen(
     onSave: () -> Unit,
     onBack: () -> Unit
 ) {
+    val inventoryFocus = remember { FocusRequester() }
+    LaunchedEffect(state.ready) {
+        if (state.ready && !editing) inventoryFocus.requestFocus()
+    }
     OmniBackground {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Column(
-                Modifier.widthIn(max = 640.dp).fillMaxWidth(),
+                Modifier.widthIn(max = 760.dp).fillMaxWidth().focusGroup().onPreviewKeyEvent { event ->
+                    val saveShortcut = (event.isCtrlPressed || event.isMetaPressed) &&
+                        (event.key == Key.Enter || event.key == Key.NumPadEnter)
+                    if (saveShortcut && state.ready && !state.saving) {
+                        if (event.type == KeyEventType.KeyUp) onSave()
+                        true
+                    } else false
+                },
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                TextButton(onClick = onBack, enabled = !state.saving) { Text("Назад") }
-                Text(
+                OmniPageHeader(
                     if (editing) "Редактирование оборудования" else "Новое оборудование",
-                    style = MaterialTheme.typography.headlineSmall
+                    onBack,
+                    backEnabled = !state.saving
                 )
                 state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 when {
                     state.loading -> CircularProgressIndicator()
                     !state.ready -> Button(onClick = onRetry) { Text("Повторить") }
-                    else -> {
+                    else -> OmniCard(Modifier.fillMaxWidth()) {
                         RequiredFieldsNote()
-                        EquipmentFields(state, onChange)
-                        Button(onClick = onSave, enabled = !state.saving) {
+                        EquipmentFields(state, inventoryFocus, onChange)
+                        Button(onClick = onSave, enabled = !state.saving, modifier = Modifier.omniFocus()) {
                             Text(if (state.saving) "Сохранение…" else "Сохранить")
                         }
                     }
@@ -65,12 +95,12 @@ fun EquipmentFormScreen(
 }
 
 @Composable
-internal fun EquipmentFields(state: EquipmentFormState, onChange: (EquipmentFormRequest) -> Unit) {
+private fun EquipmentFields(state: EquipmentFormState, inventoryFocus: FocusRequester, onChange: (EquipmentFormRequest) -> Unit) {
     val draft = state.draft
     val enabled = !state.saving
     val errors = state.fieldErrors
     EquipmentField("Инвентарный номер", draft.inventoryNumber, enabled, required = true,
-        error = errors[EquipmentFormField.INVENTORY]) {
+        error = errors[EquipmentFormField.INVENTORY], modifier = Modifier.focusRequester(inventoryFocus)) {
         onChange(draft.copy(inventoryNumber = it))
     }
     EquipmentField("Серийный номер", draft.serialNumber, enabled) {
@@ -115,20 +145,18 @@ internal fun EquipmentChoice(
     error: String? = null,
     onSelect: (Long?) -> Unit
 ) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Column(Modifier.weight(1f)) {
-            Text(fieldLabel(label, required), color = if (error != null) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
-            if (error != null) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-        }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         OmniFilter(
-            label = if (options.isEmpty()) "Справочник пуст" else "Выбрать",
+            label = fieldLabel(label, required),
             selectedId = selectedId,
             options = options.map { it.id to it.name },
             onSelect = onSelect,
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.fillMaxWidth(),
             clearLabel = if (required) null else "Не указано",
-            enabled = enabled
+            enabled = enabled,
+            valueLabel = if (options.isEmpty()) "Справочник пуст" else "Выбрать"
         )
+        if (error != null) Text(error, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
     }
 }
 
@@ -140,9 +168,12 @@ internal fun EquipmentField(
     singleLine: Boolean = true,
     required: Boolean = false,
     error: String? = null,
+    modifier: Modifier = Modifier,
     onChange: (String) -> Unit
 ) {
-    OutlinedTextField(
+    val focus = LocalFocusManager.current
+    val fieldModifier = if (singleLine) modifier.onPlainEnter { focus.moveFocus(FocusDirection.Next) } else modifier
+    OmniInput(
         value = value.orEmpty(),
         onValueChange = onChange,
         label = { Text(fieldLabel(label, required)) },
@@ -150,7 +181,9 @@ internal fun EquipmentField(
         supportingText = if (error != null) ({ Text(error) }) else null,
         enabled = enabled,
         singleLine = singleLine,
-        modifier = Modifier.fillMaxWidth()
+        modifier = fieldModifier.fillMaxWidth(),
+        keyboardOptions = if (singleLine) KeyboardOptions(imeAction = ImeAction.Next) else KeyboardOptions.Default,
+        keyboardActions = KeyboardActions(onNext = { focus.moveFocus(FocusDirection.Next) })
     )
 }
 
